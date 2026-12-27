@@ -1,0 +1,84 @@
+namespace floks_blood.graph_edit
+
+@derive(Copy, Eq, Show)
+pub enum GraphEditError {
+    DuplicateNode
+    MissingNode
+    DuplicateEdge
+    IncompatibleSockets
+    PositionLocked
+}
+
+@derive(Copy, Eq, Show)
+pub enum SocketType {
+    Signal
+    Data
+    Control
+    Any
+}
+
+pub fn sockets_compatible(out_ty: SocketType, in_ty: SocketType) -> bool {
+    out_ty == .Any || in_ty == .Any || out_ty == in_ty
+}
+
+@derive(Show)
+pub struct GraphNode {
+    pub id: str
+    pub x: f64
+    pub y: f64
+    pub locked: bool
+    pub out_socket: SocketType
+    pub in_socket: SocketType
+}
+
+@derive(Eq, Show)
+pub struct GraphEdge {
+    pub id: str
+    pub from_node: str
+    pub to_node: str
+}
+
+pub struct GraphEditor {
+    pub nodes: Vec<GraphNode>
+    pub edges: Vec<GraphEdge>
+}
+
+pub fn GraphEditor.new() -> GraphEditor {
+    let nodes: Vec<GraphNode> = []
+    let edges: Vec<GraphEdge> = []
+    GraphEditor { nodes: move nodes, edges: move edges }
+}
+
+priv fn GraphEditor.find_node(ed: GraphEditor, id: str) -> Option<u64> {
+    for i in 0u64..ed.nodes.len() {
+        if ed.nodes[i].id == id { return .Some(i) }
+    }
+    .None
+}
+
+pub fn GraphEditor.add_node(mut ed: GraphEditor, move node: GraphNode) -> () fails { GraphEditError } {
+    if ed.find_node(node.id).is_some() { fail .DuplicateNode }
+    ed.nodes.push(move node)
+    ()
+}
+
+pub fn GraphEditor.move_node(mut ed: GraphEditor, id: str, x: f64, y: f64) -> () fails { GraphEditError } {
+    let .Some(idx) = ed.find_node(id) else { fail .MissingNode }
+    if ed.nodes[idx].locked { fail .PositionLocked }
+    ed.nodes[idx].x = x
+    ed.nodes[idx].y = y
+    ()
+}
+
+pub fn GraphEditor.connect(mut ed: GraphEditor, edge_id: str, from_id: str, to_id: str) -> () fails { GraphEditError } {
+    for e in ed.edges {
+        if e.id == edge_id { fail .DuplicateEdge }
+    }
+    let .Some(fi) = ed.find_node(from_id) else { fail .MissingNode }
+    let .Some(ti) = ed.find_node(to_id) else { fail .MissingNode }
+    if !sockets_compatible(ed.nodes[fi].out_socket, ed.nodes[ti].in_socket) {
+        fail .IncompatibleSockets
+    }
+    ed.edges.push(GraphEdge { id: edge_id.clone(), from_node: from_id.clone(), to_node: to_id.clone() })
+    ()
+}
