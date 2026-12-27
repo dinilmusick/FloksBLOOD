@@ -1,0 +1,19 @@
+namespace floks_blood.theme
+
+pub struct ThemeTokens {
+    pub name: str
+    pub tokens: Map<str, str>
+}
+
+pub fn ThemeTokens.new(name: str) -> ThemeTokens {
+    ThemeTokens { name: name.clone(), tokens: Map.new() }
+}
+
+pub fn ThemeTokens.set(mut t: ThemeTokens, key: str, value: str) -> () {
+    t.tokens.insert(key.clone(), value.clone())
+    ()
+}
+
+pub fn ThemeTokens.resolve(t: ThemeTokens, key: str, fallback: str) -> str {
+    t.tokens.lookup(key) ?? fallback.clone()
+}
