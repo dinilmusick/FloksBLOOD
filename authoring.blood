@@ -1,0 +1,107 @@
+namespace floks_blood.authoring
+
+@derive(Copy, Eq, Show)
+pub enum AuthoringError {
+    DuplicateNode
+    MissingNode
+    MissingParent
+    Cycle
+    EmptyBindingProperty
+}
+
+@derive(Copy, Eq, Show)
+pub enum NodeKind {
+    Page
+    Section
+    Component
+}
+
+@derive(Eq, Show)
+pub struct Binding {
+    pub property: str
+    pub expression: str
+}
+
+@derive(Eq, Show)
+pub struct AuthoringNode {
+    pub id: str
+    pub kind: NodeKind
+    pub parent_id: Option<str>
+    pub bindings: Vec<Binding>
+}
+
+pub struct AuthoringSession {
+    pub nodes: Vec<AuthoringNode>
+}
+
+pub fn AuthoringSession.new() -> AuthoringSession {
+    let empty: Vec<AuthoringNode> = []
+    AuthoringSession { nodes: move empty }
+}
+
+priv fn AuthoringSession.index_of(s: AuthoringSession, id: str) -> Option<u64> {
+    for i in 0u64..s.nodes.len() {
+        if s.nodes[i].id == id { return .Some(i) }
+    }
+    .None
+}
+
+pub fn AuthoringSession.add_node(mut s: AuthoringSession, id: str, kind: NodeKind, parent_id: Option<str>) -> () fails { AuthoringError } {
+    if s.index_of(id).is_some() { fail .DuplicateNode }
+    if parent_id is .Some(pid) {
+        if pid == id { fail .Cycle }
+        if s.index_of(pid).is_none() { fail .MissingParent }
+    }
+    let bindings: Vec<Binding> = []
+    s.nodes.push(AuthoringNode {
+        id: id.clone()
+        kind: kind
+        parent_id: parent_id.clone()
+        bindings: move bindings
+    })
+    ()
+}
+
+pub fn AuthoringSession.bind(mut s: AuthoringSession, node_id: str, property: str, expression: str) -> () fails { AuthoringError } {
+    if property.trim().is_empty() { fail .EmptyBindingProperty }
+    let .Some(idx) = s.index_of(node_id) else { fail .MissingNode }
+    s.nodes[idx].bindings.push(Binding { property: property.clone(), expression: expression.clone() })
+    ()
+}
+
+pub fn AuthoringSession.subtree_ids(s: AuthoringSession, root_id: str) -> Vec<str> fails { AuthoringError } {
+    if s.index_of(root_id).is_none() { fail .MissingNode }
+    let result: Vec<str> = [root_id.clone()]
+    let cursor: u64 = 0u64
+    while cursor < result.len() {
+        let cur = result[cursor].clone()
+        for n in s.nodes {
+            if n.parent_id is .Some(pid) {
+                if pid == cur {
+                    result.push(n.id.clone())
+                }
+            }
+        }
+        cursor += 1u64
+    }
+    result
+}
+
+pub fn AuthoringSession.delete_subtree(mut s: AuthoringSession, root_id: str) -> u64 fails { AuthoringError } {
+    let to_remove = s.subtree_ids(root_id)?
+    let kill: Set<str> = Set.new()
+    for id in to_remove {
+        let _ = kill.insert(id.clone())
+    }
+    let kept: Vec<AuthoringNode> = []
+    let removed: u64 = 0u64
+    for n in s.nodes {
+        if kill.contains(n.id) {
+            removed += 1u64
+        } else {
+            kept.push(n.clone())
+        }
+    }
+    s.nodes = move kept
+    removed
+}
