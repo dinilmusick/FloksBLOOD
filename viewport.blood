@@ -1,0 +1,56 @@
+namespace floks_blood.viewport
+
+@derive(Copy, Eq, Show)
+pub enum ViewportError {
+    InvalidZoom
+}
+
+@derive(Copy, Show)
+pub struct Point {
+    pub x: f64
+    pub y: f64
+}
+
+@derive(Copy, Show)
+pub struct Viewport {
+    pub offset_x: f64
+    pub offset_y: f64
+    pub zoom: f64
+    pub min_zoom: f64
+    pub max_zoom: f64
+}
+
+pub fn Viewport.default() -> Viewport {
+    Viewport { offset_x: 0.0f64, offset_y: 0.0f64, zoom: 1.0f64, min_zoom: 0.1f64, max_zoom: 8.0f64 }
+}
+
+pub fn Viewport.screen_to_world(vp: Viewport, sx: f64, sy: f64) -> Point {
+    Point {
+        x: (sx - vp.offset_x) / vp.zoom
+        y: (sy - vp.offset_y) / vp.zoom
+    }
+}
+
+pub fn Viewport.pan(mut vp: Viewport, dx: f64, dy: f64) -> () {
+    vp.offset_x = vp.offset_x + dx
+    vp.offset_y = vp.offset_y + dy
+    ()
+}
+
+/// Zoom around a screen coordinate while keeping the world point under the cursor fixed.
+pub fn Viewport.zoom_at(mut vp: Viewport, sx: f64, sy: f64, factor: f64) -> () fails { ViewportError } {
+    if factor <= 0.0f64 { fail .InvalidZoom }
+    let before = vp.screen_to_world(sx, sy)
+    let raw_next = vp.zoom * factor
+    let next_zoom = if raw_next < vp.min_zoom {
+        vp.min_zoom
+    } else if raw_next > vp.max_zoom {
+        vp.max_zoom
+    } else {
+        raw_next
+    }
+    vp.zoom = next_zoom
+    vp.offset_x = sx - before.x * vp.zoom
+    vp.offset_y = sy - before.y * vp.zoom
+    ()
+}
