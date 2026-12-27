@@ -1,0 +1,66 @@
+namespace floks_blood.tests
+
+test "authoring session hierarchy bindings and cascading delete" {
+    let sess = floks_blood.authoring.AuthoringSession.new()
+    sess.add_node("home", .Page, .None)?
+    sess.add_node("hero", .Section, .Some("home"))?
+    sess.add_node("cta", .Component, .Some("hero"))?
+    sess.bind("cta", "label", "app.ctaLabel")?
+
+    let sub = sess.subtree_ids("hero")?
+    assert sub.len() == 2u64
+    let removed = sess.delete_subtree("hero")?
+    assert removed == 2u64
+    assert sess.nodes.len() == 1u64
+}
+
+test "graph editor socket compatibility and position lock" {
+    let ed = floks_blood.graph_edit.GraphEditor.new()
+    ed.add_node(floks_blood.graph_edit.GraphNode {
+        id: "src", x: 0.0f64, y: 0.0f64, locked: true, out_socket: .Signal, in_socket: .Any
+    })?
+    ed.add_node(floks_blood.graph_edit.GraphNode {
+        id: "dst", x: 100.0f64, y: 0.0f64, locked: false, out_socket: .Data, in_socket: .Signal
+    })?
+    ed.add_node(floks_blood.graph_edit.GraphNode {
+        id: "bad", x: 200.0f64, y: 0.0f64, locked: false, out_socket: .Data, in_socket: .Control
+    })?
+
+    ed.connect("e1", "src", "dst")?
+    assert ed.edges.len() == 1u64
+
+    let locked = try {
+        ed.move_node("src", 10.0f64, 20.0f64)?
+        false
+    } catch {
+        floks_blood.graph_edit.GraphEditError.PositionLocked => true
+        _ => false
+    }
+    assert locked
+
+    let incompat = try {
+        ed.connect("e2", "src", "bad")?
+        false
+    } catch {
+        floks_blood.graph_edit.GraphEditError.IncompatibleSockets => true
+        _ => false
+    }
+    assert incompat
+}
+
+test "viewport pan and cursor-preserving zoom" {
+    let vp = floks_blood.viewport.Viewport.default()
+    vp.pan(40.0f64, 20.0f64)
+    let before = vp.screen_to_world(140.0f64, 120.0f64)
+    vp.zoom_at(140.0f64, 120.0f64, 2.0f64)?
+    let after = vp.screen_to_world(140.0f64, 120.0f64)
+    assert before.x == after.x
+    assert before.y == after.y
+}
+
+test "theme token registry" {
+    let t = floks_blood.theme.ThemeTokens.new("skipo-dark")
+    t.set("accent", "#38BDF8")
+    assert t.resolve("accent", "#000000") == "#38BDF8"
+    assert t.resolve("missing", "#FFFFFF") == "#FFFFFF"
+}
