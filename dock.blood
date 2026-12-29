@@ -1,0 +1,61 @@
+namespace floks_blood.dock
+
+// DockBar / DockItem state machine
+// Parity with Floks packages/canvas-ui/src/dock/*.
+
+@derive(Copy, Eq, Show)
+pub enum DockError {
+    EmptyId
+    DuplicateItem
+    ItemNotFound
+}
+
+@derive(Show)
+pub struct DockItem {
+    pub item_id: str
+    pub label: str
+    pub pinned: bool
+    pub badge_count: u64
+}
+
+pub struct DockBarState {
+    pub items: Vec<DockItem>
+    pub active_item_id: str
+}
+
+pub fn DockBarState.new() -> DockBarState {
+    DockBarState { items: Vec.new(), active_item_id: "" }
+}
+
+pub fn DockBarState.add_item(mut dock: DockBarState, move item: DockItem) -> () fails { DockError } {
+    if item.item_id.is_empty() {
+        fail .EmptyId
+    }
+    for i in 0..dock.items.len() {
+        if dock.items[i].item_id == item.item_id {
+            fail .DuplicateItem
+        }
+    }
+    dock.items.push(move item)
+    ()
+}
+
+pub fn DockBarState.activate(mut dock: DockBarState, item_id: str) -> () fails { DockError } {
+    for i in 0..dock.items.len() {
+        if dock.items[i].item_id == item_id {
+            dock.active_item_id = item_id.clone()
+            return ()
+        }
+    }
+    fail .ItemNotFound
+}
+
+pub fn DockBarState.pinned_count(dock: DockBarState) -> u64 {
+    let total = 0u64
+    for i in 0..dock.items.len() {
+        if dock.items[i].pinned {
+            total = total + 1u64
+        }
+    }
+    total
+}
