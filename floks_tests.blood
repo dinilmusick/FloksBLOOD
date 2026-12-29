@@ -101,3 +101,50 @@ test "fast route dispatcher static radix and segment matching" {
 
     assert disp.dispatch("DELETE", "/health").is_none()
 }
+
+test "contracts selection and controls policy" {
+    let sel = floks_blood.contracts.SelectionState.new()
+    sel.select("n1")?
+    sel.select("n2")?
+    assert sel.selected_node_ids.len() == 2u64
+    assert sel.primary_node_id == "n2"
+    let policy = floks_blood.contracts.NodeGraphControlsPolicy {
+        allow_pan: true, allow_zoom: true, allow_multi_select: true, min_zoom_pct: 25u64, max_zoom_pct: 400u64
+    }
+    floks_blood.contracts.validate_controls_policy(policy)?
+}
+
+test "dock bar state and fod remote picker" {
+    let dock = floks_blood.dock.DockBarState.new()
+    dock.add_item(floks_blood.dock.DockItem { item_id: "inspector", label: "Inspector", pinned: true, badge_count: 0u64 })?
+    dock.add_item(floks_blood.dock.DockItem { item_id: "console", label: "Console", pinned: false, badge_count: 2u64 })?
+    dock.activate("inspector")?
+    assert dock.active_item_id == "inspector"
+    assert dock.pinned_count() == 1u64
+
+    let picker = floks_blood.fod_remote.RemoteCapabilityPicker.new()
+    let spec = floks_blood.fod_remote.RemoteCapabilitySpec {
+        capability_id: "kloks.karma", endpoint_url: "https://kloks.local/rpc", auth_fingerprint: "sha256:abc", enabled: true
+    }
+    floks_blood.fod_remote.verify_auth_fingerprint(spec, "sha256:abc")?
+    picker.register(move spec)
+    picker.record_feedback(floks_blood.fod_remote.RemoteInvocationRecord {
+        invocation_id: "inv-1", capability_id: "kloks.karma", latency_ms: 14u64, ok: true
+    })
+    assert picker.enabled_count() == 1u64
+    assert picker.history.len() == 1u64
+}
+
+test "editor bridge diagnostics and rotary knob" {
+    let buf = floks_blood.editor_bridge.CodeBuffer.new("blood", "fn main() {}")
+    buf.add_diagnostic(floks_blood.editor_bridge.EditorDiagnostic {
+        line: 1u64, message: "unused", severity: .Warning
+    })
+    buf.add_diagnostic(floks_blood.editor_bridge.EditorDiagnostic {
+        line: 2u64, message: "syntax error", severity: .Error
+    })
+    assert buf.error_count() == 1u64
+    let knob = floks_blood.editor_bridge.RotaryKnobState { min_val: 0i64, max_val: 100i64, value: 50i64 }
+    let clamped = floks_blood.editor_bridge.clamp_knob(knob, 140i64)
+    assert clamped.value == 100i64
+}
