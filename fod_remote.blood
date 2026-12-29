@@ -1,0 +1,69 @@
+namespace floks_blood.fod_remote
+
+// Remote graph contract, authorization fingerprint, capability picker, and remote Kloks invocation
+// Parity with Floks packages/canvas-ui/src/fod/*.
+
+@derive(Copy, Eq, Show)
+pub enum FodRemoteError {
+    EmptyEndpoint
+    EmptyCapability
+    FingerprintMismatch
+}
+
+@derive(Show)
+pub struct RemoteCapabilitySpec {
+    pub capability_id: str
+    pub endpoint_url: str
+    pub auth_fingerprint: str
+    pub enabled: bool
+}
+
+@derive(Show)
+pub struct RemoteInvocationRecord {
+    pub invocation_id: str
+    pub capability_id: str
+    pub latency_ms: u64
+    pub ok: bool
+}
+
+pub fn verify_auth_fingerprint(spec: RemoteCapabilitySpec, presented_fp: str) -> () fails { FodRemoteError } {
+    if spec.endpoint_url.is_empty() {
+        fail .EmptyEndpoint
+    }
+    if spec.capability_id.is_empty() {
+        fail .EmptyCapability
+    }
+    if spec.auth_fingerprint != presented_fp {
+        fail .FingerprintMismatch
+    }
+    ()
+}
+
+pub struct RemoteCapabilityPicker {
+    pub capabilities: Vec<RemoteCapabilitySpec>
+    pub history: Vec<RemoteInvocationRecord>
+}
+
+pub fn RemoteCapabilityPicker.new() -> RemoteCapabilityPicker {
+    RemoteCapabilityPicker { capabilities: Vec.new(), history: Vec.new() }
+}
+
+pub fn RemoteCapabilityPicker.register(mut picker: RemoteCapabilityPicker, move spec: RemoteCapabilitySpec) -> () {
+    picker.capabilities.push(move spec)
+    ()
+}
+
+pub fn RemoteCapabilityPicker.record_feedback(mut picker: RemoteCapabilityPicker, move rec: RemoteInvocationRecord) -> () {
+    picker.history.push(move rec)
+    ()
+}
+
+pub fn RemoteCapabilityPicker.enabled_count(picker: RemoteCapabilityPicker) -> u64 {
+    let total = 0u64
+    for i in 0..picker.capabilities.len() {
+        if picker.capabilities[i].enabled {
+            total = total + 1u64
+        }
+    }
+    total
+}
