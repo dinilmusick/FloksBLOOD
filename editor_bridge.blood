@@ -1,0 +1,61 @@
+namespace floks_blood.editor_bridge
+
+// CodeBlock / Monaco editor model, lint diagnostics, and 2D rotary knob control state
+// Parity with Floks packages/canvas-ui/src/editor/* and packages/canvas-ui/src/graph-2d/*.
+
+@derive(Copy, Eq, Show)
+pub enum DiagnosticSeverity {
+    Info
+    Warning
+    Error
+}
+
+@derive(Show)
+pub struct EditorDiagnostic {
+    pub line: u64
+    pub message: str
+    pub severity: DiagnosticSeverity
+}
+
+pub struct CodeBuffer {
+    pub language: str
+    pub source: str
+    pub diagnostics: Vec<EditorDiagnostic>
+}
+
+pub fn CodeBuffer.new(language: str, source: str) -> CodeBuffer {
+    CodeBuffer { language: language.clone(), source: source.clone(), diagnostics: Vec.new() }
+}
+
+pub fn CodeBuffer.add_diagnostic(mut buf: CodeBuffer, move diag: EditorDiagnostic) -> () {
+    buf.diagnostics.push(move diag)
+    ()
+}
+
+pub fn CodeBuffer.error_count(buf: CodeBuffer) -> u64 {
+    let total = 0u64
+    for i in 0..buf.diagnostics.len() {
+        if buf.diagnostics[i].severity == .Error {
+            total = total + 1u64
+        }
+    }
+    total
+}
+
+@derive(Copy, Eq, Show)
+pub struct RotaryKnobState {
+    pub min_val: i64
+    pub max_val: i64
+    pub value: i64
+}
+
+pub fn clamp_knob(knob: RotaryKnobState, next_val: i64) -> RotaryKnobState {
+    let clamped = if next_val < knob.min_val {
+        knob.min_val
+    } else if next_val > knob.max_val {
+        knob.max_val
+    } else {
+        next_val
+    }
+    RotaryKnobState { min_val: knob.min_val, max_val: knob.max_val, value: clamped }
+}
