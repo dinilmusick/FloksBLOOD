@@ -1,0 +1,279 @@
+namespace floks_blood.router
+
+// Three-tier zero-regex HTTP route dispatcher ported from dinilmusick/Floks PR #123
+// (FastRouteDispatcher): static exact lookup, radix single-trailing-param prefix,
+// and multi-segment parameter matching.
+
+@derive(Copy, Eq, Show)
+pub enum RouteTier {
+    Static
+    Radix
+    Segment
+}
+
+@derive(Show)
+pub struct RouteParam {
+    pub key: str
+    pub value: str
+}
+
+@derive(Show)
+pub struct RouteMatch {
+    pub handler_id: str
+    pub params: Vec<RouteParam>
+    pub tier: RouteTier
+}
+
+priv struct StaticEntry {
+    method: str
+    path: str
+    handler_id: str
+}
+
+priv struct RadixEntry {
+    method: str
+    prefix: str
+    param_name: str
+    handler_id: str
+}
+
+priv struct SegmentEntry {
+    method: str
+    segments: Vec<str>
+    handler_id: str
+}
+
+pub struct FastRouteDispatcher {
+    priv static_routes: Vec<StaticEntry>
+    priv radix_routes: Vec<RadixEntry>
+    priv segment_routes: Vec<SegmentEntry>
+}
+
+pub fn FastRouteDispatcher.new() -> FastRouteDispatcher {
+    FastRouteDispatcher {
+        static_routes: Vec.new()
+        radix_routes: Vec.new()
+        segment_routes: Vec.new()
+    }
+}
+
+priv fn ascii_upper(s: str) -> str {
+    let out = ""
+    for c in s.chars() {
+        if c >= 97u32 && c <= 122u32 {
+            out.push_char(std.text.Char(c - 32u32))
+        } else {
+            out.push_char(c)
+        }
+    }
+    out
+}
+
+pub fn normalize_route_path(raw: str) -> str {
+    let trimmed = raw.trim()
+    if trimmed.len() == 0u64 {
+        return "/"
+    }
+    let out = if trimmed.starts_with("/") {
+        trimmed.clone()
+    } else {
+        "/${trimmed}"
+    }
+    if out.len() > 1u64 && out.ends_with("/") {
+        let shortened = ""
+        let count = 0u64
+        let target = out.len() - 1u64
+        for c in out.chars() {
+            if count < target {
+                shortened.push_char(c)
+                count += 1u64
+            }
+        }
+        return shortened
+    }
+    out
+}
+
+priv fn split_segments(norm: str) -> Vec<str> {
+    let out: Vec<str> = Vec.new()
+    if norm == "/" {
+        return move out
+    }
+    let cur = ""
+    let first = true
+    for c in norm.chars() {
+        if first && c == 47u32 {
+            first = false
+            continue
+        }
+        first = false
+        if c == 47u32 {
+            out.push(cur.clone())
+            cur = ""
+        } else {
+            cur.push_char(c)
+        }
+    }
+    if cur.len() > 0u64 {
+        out.push(cur)
+    }
+    move out
+}
+
+priv fn extract_param_name(seg: str) -> Option<str> {
+    if seg.starts_with(":") && seg.len() > 1u64 {
+        let out = ""
+        let first = true
+        for c in seg.chars() {
+            if first {
+                first = false
+                continue
+            }
+            out.push_char(c)
+        }
+        return .Some(out)
+    }
+    if seg.starts_with("{") && seg.ends_with("}") && seg.len() > 2u64 {
+        let out = ""
+        let idx = 0u64
+        let last = seg.len() - 1u64
+        for c in seg.chars() {
+            if idx > 0u64 && idx < last {
+                out.push_char(c)
+            }
+            idx += 1u64
+        }
+        return .Some(out)
+    }
+    .None
+}
+
+pub fn FastRouteDispatcher.add_route(
+    mut disp: FastRouteDispatcher,
+    method: str,
+    pattern: str,
+    handler_id: str,
+) -> () {
+    let m = ascii_upper(method.trim())
+    let norm = normalize_route_path(pattern)
+    if !norm.contains(":") && !norm.contains("{") {
+        disp.static_routes.push(StaticEntry {
+            method: m
+            path: norm
+            handler_id: handler_id.clone()
+        })
+        return ()
+    }
+
+    let segs = split_segments(norm)
+    let param_count = 0u64
+    let last_param_idx = 0u64
+    let last_param_name = ""
+    for i in 0..segs.len() {
+        if extract_param_name(segs[i]) is .Some(pname) {
+            param_count += 1u64
+            last_param_idx = i
+            last_param_name = pname
+        }
+    }
+
+    if param_count == 1u64 && segs.len() > 0u64 && last_param_idx == segs.len() - 1u64 {
+        let prefix = "/"
+        for i in 0..last_param_idx {
+            prefix.push(segs[i])
+            prefix.push("/")
+        }
+        disp.radix_routes.push(RadixEntry {
+            method: m
+            prefix: prefix
+            param_name: last_param_name
+            handler_id: handler_id.clone()
+        })
+        return ()
+    }
+
+    disp.segment_routes.push(SegmentEntry {
+        method: m
+        segments: move segs
+        handler_id: handler_id.clone()
+    })
+    ()
+}
+
+pub fn FastRouteDispatcher.dispatch(
+    disp: FastRouteDispatcher,
+    method: str,
+    path: str,
+) -> Option<RouteMatch> {
+    let m = ascii_upper(method.trim())
+    let norm = normalize_route_path(path)
+
+    for i in 0..disp.static_routes.len() {
+        if disp.static_routes[i].method == m && disp.static_routes[i].path == norm {
+            let empty: Vec<RouteParam> = Vec.new()
+            return .Some(RouteMatch {
+                handler_id: disp.static_routes[i].handler_id.clone()
+                params: move empty
+                tier: .Static
+            })
+        }
+    }
+
+    for i in 0..disp.radix_routes.len() {
+        if disp.radix_routes[i].method == m && norm.starts_with(disp.radix_routes[i].prefix) {
+            let rest = ""
+            let idx = 0u64
+            let plen = disp.radix_routes[i].prefix.len()
+            for c in norm.chars() {
+                if idx >= plen {
+                    rest.push_char(c)
+                }
+                idx += 1u64
+            }
+            if rest.len() > 0u64 && !rest.contains("/") {
+                let params: Vec<RouteParam> = Vec.new()
+                params.push(RouteParam {
+                    key: disp.radix_routes[i].param_name.clone()
+                    value: rest
+                })
+                return .Some(RouteMatch {
+                    handler_id: disp.radix_routes[i].handler_id.clone()
+                    params: move params
+                    tier: .Radix
+                })
+            }
+        }
+    }
+
+    let segs = split_segments(norm)
+    for i in 0..disp.segment_routes.len() {
+        if disp.segment_routes[i].method != m || disp.segment_routes[i].segments.len() != segs.len() {
+            continue
+        }
+        let params: Vec<RouteParam> = Vec.new()
+        let ok = for j in 0..segs.len() {
+            let pat = disp.segment_routes[i].segments[j]
+            match extract_param_name(pat) {
+                .Some(pname) => {
+                    params.push(RouteParam { key: pname, value: segs[j].clone() })
+                }
+                .None => {
+                    if pat != segs[j] {
+                        break false
+                    }
+                }
+            }
+        } else {
+            true
+        }
+        if ok {
+            return .Some(RouteMatch {
+                handler_id: disp.segment_routes[i].handler_id.clone()
+                params: move params
+                tier: .Segment
+            })
+        }
+    }
+
+    .None
+}
