@@ -1,0 +1,51 @@
+namespace floks_blood.contracts
+
+// Contracts & node-graph selection/viewport policies
+// Parity with Floks packages/contracts and packages/canvas-ui/src/frnl-editable-node-graph/*.
+
+@derive(Copy, Eq, Show)
+pub enum FloksContractError {
+    EmptyId
+    InvalidZoom
+}
+
+@derive(Show)
+pub struct SelectionState {
+    pub selected_node_ids: Vec<str>
+    pub primary_node_id: str
+}
+
+pub fn SelectionState.new() -> SelectionState {
+    SelectionState { selected_node_ids: Vec.new(), primary_node_id: "" }
+}
+
+pub fn SelectionState.select(mut sel: SelectionState, node_id: str) -> () fails { FloksContractError } {
+    if node_id.is_empty() {
+        fail .EmptyId
+    }
+    for i in 0..sel.selected_node_ids.len() {
+        if sel.selected_node_ids[i] == node_id {
+            sel.primary_node_id = node_id.clone()
+            return ()
+        }
+    }
+    sel.selected_node_ids.push(node_id.clone())
+    sel.primary_node_id = node_id.clone()
+    ()
+}
+
+@derive(Copy, Eq, Show)
+pub struct NodeGraphControlsPolicy {
+    pub allow_pan: bool
+    pub allow_zoom: bool
+    pub allow_multi_select: bool
+    pub min_zoom_pct: u64
+    pub max_zoom_pct: u64
+}
+
+pub fn validate_controls_policy(p: NodeGraphControlsPolicy) -> () fails { FloksContractError } {
+    if p.min_zoom_pct == 0u64 || p.min_zoom_pct > p.max_zoom_pct {
+        fail .InvalidZoom
+    }
+    ()
+}
