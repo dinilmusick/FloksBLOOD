@@ -34,7 +34,7 @@ test "graph editor socket compatibility and position lock" {
         false
     } catch {
         floks_blood.graph_edit.GraphEditError.PositionLocked => true
-        _ => false
+        _ => ?
     }
     assert locked
 
@@ -43,7 +43,7 @@ test "graph editor socket compatibility and position lock" {
         false
     } catch {
         floks_blood.graph_edit.GraphEditError.IncompatibleSockets => true
-        _ => false
+        _ => ?
     }
     assert incompat
 }
@@ -63,4 +63,41 @@ test "theme token registry" {
     t.set("accent", "#38BDF8")
     assert t.resolve("accent", "#000000") == "#38BDF8"
     assert t.resolve("missing", "#FFFFFF") == "#FFFFFF"
+}
+
+test "fast route dispatcher static radix and segment matching" {
+    let disp = floks_blood.router.FastRouteDispatcher.new()
+    disp.add_route("get", "/health", "health_handler")
+    disp.add_route("GET", "/users/:id", "user_by_id")
+    disp.add_route("post", "/orgs/{org}/projects/:proj", "org_proj")
+
+    if disp.dispatch("GET", "/health/") is .Some(m) {
+        assert m.handler_id == "health_handler"
+        assert m.tier == .Static
+        assert m.params.len() == 0u64
+    } else {
+        assert false
+    }
+
+    if disp.dispatch("get", "/users/42") is .Some(m) {
+        assert m.handler_id == "user_by_id"
+        assert m.tier == .Radix
+        assert m.params.len() == 1u64
+        assert m.params[0u64].key == "id"
+        assert m.params[0u64].value == "42"
+    } else {
+        assert false
+    }
+
+    if disp.dispatch("POST", "/orgs/atax/projects/kloks") is .Some(m) {
+        assert m.handler_id == "org_proj"
+        assert m.tier == .Segment
+        assert m.params.len() == 2u64
+        assert m.params[0u64].value == "atax"
+        assert m.params[1u64].value == "kloks"
+    } else {
+        assert false
+    }
+
+    assert disp.dispatch("DELETE", "/health").is_none()
 }
