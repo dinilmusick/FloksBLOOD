@@ -57,95 +57,8 @@ pub fn FastRouteDispatcher.new() -> FastRouteDispatcher {
     }
 }
 
-priv fn ascii_upper(s: str) -> str {
-    let out = ""
-    for c in s.chars() {
-        if c >= 97u32 && c <= 122u32 {
-            out.push_char(std.text.Char(c - 32u32))
-        } else {
-            out.push_char(c)
-        }
-    }
-    out
-}
-
 pub fn normalize_route_path(raw: str) -> str {
-    let trimmed = raw.trim()
-    if trimmed.len() == 0u64 {
-        return "/"
-    }
-    let out = if trimmed.starts_with("/") {
-        trimmed.clone()
-    } else {
-        "/${trimmed}"
-    }
-    if out.len() > 1u64 && out.ends_with("/") {
-        let shortened = ""
-        let count = 0u64
-        let target = out.len() - 1u64
-        for c in out.chars() {
-            if count < target {
-                shortened.push_char(c)
-                count += 1u64
-            }
-        }
-        return shortened
-    }
-    out
-}
-
-priv fn split_segments(norm: str) -> Vec<str> {
-    let out: Vec<str> = Vec.new()
-    if norm == "/" {
-        return move out
-    }
-    let cur = ""
-    let first = true
-    for c in norm.chars() {
-        if first && c == 47u32 {
-            first = false
-            continue
-        }
-        first = false
-        if c == 47u32 {
-            out.push(cur.clone())
-            cur = ""
-        } else {
-            cur.push_char(c)
-        }
-    }
-    if cur.len() > 0u64 {
-        out.push(cur)
-    }
-    move out
-}
-
-priv fn extract_param_name(seg: str) -> Option<str> {
-    if seg.starts_with(":") && seg.len() > 1u64 {
-        let out = ""
-        let first = true
-        for c in seg.chars() {
-            if first {
-                first = false
-                continue
-            }
-            out.push_char(c)
-        }
-        return .Some(out)
-    }
-    if seg.starts_with("{") && seg.ends_with("}") && seg.len() > 2u64 {
-        let out = ""
-        let idx = 0u64
-        let last = seg.len() - 1u64
-        for c in seg.chars() {
-            if idx > 0u64 && idx < last {
-                out.push_char(c)
-            }
-            idx += 1u64
-        }
-        return .Some(out)
-    }
-    .None
+    floks_blood.router_path.normalize_route_path(raw)
 }
 
 pub fn FastRouteDispatcher.add_route(
@@ -154,8 +67,8 @@ pub fn FastRouteDispatcher.add_route(
     pattern: str,
     handler_id: str,
 ) -> () {
-    let m = ascii_upper(method.trim())
-    let norm = normalize_route_path(pattern)
+    let m = floks_blood.router_path.ascii_upper(method.trim())
+    let norm = floks_blood.router_path.normalize_route_path(pattern)
     if !norm.contains(":") && !norm.contains("{") {
         disp.static_routes.push(StaticEntry {
             method: m
@@ -165,12 +78,12 @@ pub fn FastRouteDispatcher.add_route(
         return ()
     }
 
-    let segs = split_segments(norm)
+    let segs = floks_blood.router_path.split_segments(norm)
     let param_count = 0u64
     let last_param_idx = 0u64
     let last_param_name = ""
     for i in 0..segs.len() {
-        if extract_param_name(segs[i]) is .Some(pname) {
+        if floks_blood.router_path.extract_param_name(segs[i]) is .Some(pname) {
             param_count += 1u64
             last_param_idx = i
             last_param_name = pname
@@ -205,8 +118,8 @@ pub fn FastRouteDispatcher.dispatch(
     method: str,
     path: str,
 ) -> Option<RouteMatch> {
-    let m = ascii_upper(method.trim())
-    let norm = normalize_route_path(path)
+    let m = floks_blood.router_path.ascii_upper(method.trim())
+    let norm = floks_blood.router_path.normalize_route_path(path)
 
     for i in 0..disp.static_routes.len() {
         if disp.static_routes[i].method == m && disp.static_routes[i].path == norm {
@@ -245,7 +158,7 @@ pub fn FastRouteDispatcher.dispatch(
         }
     }
 
-    let segs = split_segments(norm)
+    let segs = floks_blood.router_path.split_segments(norm)
     for i in 0..disp.segment_routes.len() {
         if disp.segment_routes[i].method != m || disp.segment_routes[i].segments.len() != segs.len() {
             continue
@@ -253,7 +166,7 @@ pub fn FastRouteDispatcher.dispatch(
         let params: Vec<RouteParam> = Vec.new()
         let ok = for j in 0..segs.len() {
             let pat = disp.segment_routes[i].segments[j]
-            match extract_param_name(pat) {
+            match floks_blood.router_path.extract_param_name(pat) {
                 .Some(pname) => {
                     params.push(RouteParam { key: pname, value: segs[j].clone() })
                 }
