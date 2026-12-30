@@ -1,0 +1,95 @@
+namespace floks_blood.router_path
+
+// Path normalization, ASCII uppercasing, segment splitting, and parameter-name
+// extraction helpers for FastRouteDispatcher.
+
+pub fn ascii_upper(s: str) -> str {
+    let out = ""
+    for c in s.chars() {
+        if c >= 97u32 && c <= 122u32 {
+            out.push_char(std.text.Char(c - 32u32))
+        } else {
+            out.push_char(c)
+        }
+    }
+    out
+}
+
+pub fn normalize_route_path(raw: str) -> str {
+    let trimmed = raw.trim()
+    if trimmed.len() == 0u64 {
+        return "/"
+    }
+    let out = if trimmed.starts_with("/") {
+        trimmed.clone()
+    } else {
+        "/${trimmed}"
+    }
+    if out.len() > 1u64 && out.ends_with("/") {
+        let shortened = ""
+        let count = 0u64
+        let target = out.len() - 1u64
+        for c in out.chars() {
+            if count < target {
+                shortened.push_char(c)
+                count += 1u64
+            }
+        }
+        return shortened
+    }
+    out
+}
+
+pub fn split_segments(norm: str) -> Vec<str> {
+    let out: Vec<str> = Vec.new()
+    if norm == "/" {
+        return move out
+    }
+    let cur = ""
+    let first = true
+    for c in norm.chars() {
+        if first && c == 47u32 {
+            first = false
+            continue
+        }
+        first = false
+        if c == 47u32 {
+            out.push(cur.clone())
+            cur = ""
+        } else {
+            cur.push_char(c)
+        }
+    }
+    if cur.len() > 0u64 {
+        out.push(cur)
+    }
+    move out
+}
+
+pub fn extract_param_name(seg: str) -> Option<str> {
+    if seg.starts_with(":") && seg.len() > 1u64 {
+        let out = ""
+        let first = true
+        for c in seg.chars() {
+            if first {
+                first = false
+                continue
+            }
+            out.push_char(c)
+        }
+        return .Some(out)
+    }
+    if seg.starts_with("{") && seg.ends_with("}") && seg.len() > 2u64 {
+        let out = ""
+        let idx = 0u64
+        let last = seg.len() - 1u64
+        for c in seg.chars() {
+            if idx > 0u64 && idx < last {
+                out.push_char(c)
+            }
+            idx += 1u64
+        }
+        return .Some(out)
+    }
+    .None
+}
